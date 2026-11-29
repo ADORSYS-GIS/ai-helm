@@ -28,6 +28,21 @@ placement:
   nodeSelector: {}
   tolerations: []
 
+# Resources of the CNPG Cluster's `postgres` container. Defaults are the values the Cluster
+# always shipped with, so an unset key renders the Cluster byte-identical to before. Raising the
+# CPU here changes the Cluster spec, and CNPG rolls the instances: the replica first, then the
+# primary RESTARTED IN PLACE (primaryUpdateMethod: restart), so writes pause while it comes back.
+# A CPU limit throttles Postgres through the cgroup CFS quota (limits.cpu 300m left it throttled
+# in 61% of periods on hetzner-prod, 2026-11-28), so size the limit for the heaviest query, not
+# the average, and keep the request within what the node group can still schedule.
+postgresResources:
+  limits:
+    cpu: 300m
+    memory: 2Gi
+  requests:
+    cpu: 200m
+    memory: 1Gi
+
 resources:
   # ────────────────────────────────────────────────────────────────────
   # The primary CNPG cluster. Spec verbatim from the old flat app's
@@ -136,13 +151,11 @@ resources:
           # worst-case, which the 2Gi limit below covers with headroom without
           # requiring the node to reserve that much (500Mi→1Gi request only).
           max_connections: "200"
+      # Resources of the `postgres` container (`postgresResources` above). The defaults
+      # are the original 300m/2Gi limit and 200m/1Gi request; production overrides the
+      # CPU in ai-helm-values environments/prod/values/lightbridge-db.yaml.
       resources:
-        limits:
-          cpu: 300m
-          memory: 2Gi
-        requests:
-          cpu: 200m
-          memory: 1Gi
+        {{- toYaml .Values.postgresResources | nindent 4 }}
       # Declarative role for lightbridge-repo-auth (ADR-0047): a dedicated login
       # role, isolated from the bootstrap `app` role. Password from the
       # basic-auth Secret below (ESO-provisioned); CNPG creates/maintains the
