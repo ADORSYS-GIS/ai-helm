@@ -68,6 +68,8 @@ envoyProxy:
   # the Envoy Gateway *controller* — this scales the data plane that serves
   # requests, which is the one that matters for client capacity.
   hpa:
+    # `false` removes the HPA; pair it with `envoyProxy.replicas` below for a fixed pod count.
+    enabled: true
     minReplicas: 3
     # maxReplicas RIGHT-SIZED 20 → 5 (2026-06-08). The 4×8=32-CPU worker pool
     # (shared with Mimir, the model apps, LibreChat, MCPs, the GPU model) cannot
@@ -78,6 +80,10 @@ envoyProxy:
     # this in lockstep with adding worker capacity. See docs/playbooks/gateway-capacity.md.
     maxReplicas: 5
     cpuUtilization: 60
+  # Static pod count for the data plane. Unset (the default) = not emitted, so Envoy Gateway runs
+  # its own default and the HPA above owns the count. With `hpa.enabled: true` the HPA supersedes
+  # this value.
+  # replicas: 1
   # Real production resources (the chart shipped placeholder values tagged
   # "cleared for local tests").
   resources:

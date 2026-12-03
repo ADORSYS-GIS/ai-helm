@@ -10,6 +10,15 @@ spec:
     kubernetes:
       envoyPDB:
         maxUnavailable: {{ (default dict $ep.pdb).maxUnavailable | default 1 }}
+      {{- /* envoyHpa is emitted only when `envoyProxy.hpa` is set AND not switched off
+             (`envoyProxy.hpa.enabled: false`). `enabled` defaults to true, so a
+             deployment that never sets it keeps the autoscaler. */ -}}
+      {{- $hpaOn := false }}
+      {{- if $ep.hpa }}
+      {{- $hpaOn = true }}
+      {{- if hasKey $ep.hpa "enabled" }}{{- $hpaOn = $ep.hpa.enabled }}{{- end }}
+      {{- end }}
+      {{- if $hpaOn }}
       {{- with $ep.hpa }}
       # Autoscale the data plane on CPU. envoyHpa supersedes a static
       # envoyDeployment.replicas, so 2000+ clients aren't funnelled through
@@ -26,7 +35,13 @@ spec:
                 type: Utilization
                 averageUtilization: {{ .cpuUtilization | default 60 }}
       {{- end }}
+      {{- end }}
       envoyDeployment:
+        {{- /* Static replica count. Unset = not emitted (Envoy Gateway's own default).
+               With the HPA on, the HPA supersedes it. */}}
+        {{- if hasKey $ep "replicas" }}
+        replicas: {{ $ep.replicas }}
+        {{- end }}
         container:
           resources:
             {{- toYaml ($ep.resources | default dict) | nindent 12 }}
