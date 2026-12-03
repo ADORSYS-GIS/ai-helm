@@ -46,8 +46,18 @@ spec:
        leaf's bjw-template alias (`models-info.defaultPodOptions`), which applies
        it to every pod the leaf renders. Only emitted when set, so an unset key
        leaves this element's values byte-identical. */ -}}
+{{- /* Replica pass-through: `modelsInfo.replicas` lands on the leaf's `main`
+       controller. `hasKey`, not `with`, so the key is honoured whenever it is
+       set. Unset = not passed, so the leaf keeps its own default. */ -}}
+{{- $infoApp := dict }}
 {{- with .Values.modelsInfo.defaultPodOptions }}
-{{- $_ := set $infoValues "models-info" (dict "defaultPodOptions" .) }}
+{{- $_ := set $infoApp "defaultPodOptions" . }}
+{{- end }}
+{{- if hasKey .Values.modelsInfo "replicas" }}
+{{- $_ := set $infoApp "controllers" (dict "main" (dict "replicas" .Values.modelsInfo.replicas)) }}
+{{- end }}
+{{- if $infoApp }}
+{{- $_ := set $infoValues "models-info" $infoApp }}
 {{- end }}
 {{ $infoValues | toYaml | indent 14 }}
 {{- end }}
@@ -68,8 +78,16 @@ spec:
 {{- $wkValues := dict "models" .Values.models }}
 {{- /* Same pass-through as the info child, onto the leaf's `opencode-wellknown`
        bjw-template alias. */ -}}
+{{- /* Replica pass-through, same shape as the info child. */ -}}
+{{- $wkApp := dict }}
 {{- with .Values.openCodeWellKnown.defaultPodOptions }}
-{{- $_ := set $wkValues "opencode-wellknown" (dict "defaultPodOptions" .) }}
+{{- $_ := set $wkApp "defaultPodOptions" . }}
+{{- end }}
+{{- if hasKey .Values.openCodeWellKnown "replicas" }}
+{{- $_ := set $wkApp "controllers" (dict "main" (dict "replicas" .Values.openCodeWellKnown.replicas)) }}
+{{- end }}
+{{- if $wkApp }}
+{{- $_ := set $wkValues "opencode-wellknown" $wkApp }}
 {{- end }}
 {{ $wkValues | toYaml | indent 14 }}
 {{- end }}
