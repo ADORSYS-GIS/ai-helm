@@ -314,6 +314,30 @@ config:
       cpu: "2"
       memory: 4Gi
 
+  # Where the runner Jobs are allowed to run, set verbatim on the Job pod. Empty here (the chart
+  # ships no placement) — the environment's values file decides, because which node pools exist is
+  # deployment-specific.
+  #
+  # Confining runners to their own pool bounds the blast radius of a review burst: the runner's
+  # request is a quarter of its limit, so the scheduler packs on the request and a burst can exhaust
+  # a node's real memory. On a shared pool that takes unrelated workloads down with it.
+  #
+  # A dedicated pool is normally tainted to keep other workloads off it, and a nodeSelector alone
+  # cannot schedule onto a tainted node — so such a pool needs BOTH keys set, or every Job sits
+  # Pending. Requires a control plane that supports agent `node_selector`/`tolerations`; older
+  # versions reject unknown config keys.
+  runnerNodeSelector: {}
+  # e.g.
+  #   runnerNodeSelector:
+  #     hcloud/node-group: lci
+  runnerTolerations: []
+  # e.g.
+  #   runnerTolerations:
+  #     - key: workload
+  #       operator: Equal
+  #       value: lci
+  #       effect: NoSchedule
+
 syncWave:
   secrets: "0"
   app: "2"

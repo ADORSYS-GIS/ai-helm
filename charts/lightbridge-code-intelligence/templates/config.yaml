@@ -22,6 +22,8 @@ interprets `{{ }}`).
 {{- $cp := dict }}
 {{- $agent := dict }}
 {{- if $cfg.runnerResources }}{{- $_ := set $agent "resources" $cfg.runnerResources }}{{- end }}
+{{- if $cfg.runnerNodeSelector }}{{- $_ := set $agent "node_selector" $cfg.runnerNodeSelector }}{{- end }}
+{{- if $cfg.runnerTolerations }}{{- $_ := set $agent "tolerations" $cfg.runnerTolerations }}{{- end }}
 {{- if $agent }}{{- $_ := set $cp "agent" $agent }}{{- end }}
 {{- $disp := dict }}
 {{- range $k, $v := $cfg.dispatcher }}{{- if ne (toString $v) "" }}{{- $_ := set $disp $k $v }}{{- end }}{{- end }}
