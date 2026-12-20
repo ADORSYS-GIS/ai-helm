@@ -790,9 +790,11 @@ wellKnown:
     #  • An agent whose tools return IMAGES it must interpret PINS a multimodal
     #    model — guaranteeing vision no matter the user's session model. Only
     #    `@browser` (browser_screenshot), `@design` (refero_get_screen_image)
-    #    and `@mobile` (device screenshots) qualify; each pins the branded
-    #    multimodal alias `adorsys-frontend` (`camer-digital/adorsys-frontend` →
-    #    charts/ai-models, swappable THERE).
+    #    and `@mobile` (device screenshots) qualify; each pins the multimodal
+    #    `deepseek-v4.1-flash` (`camer-digital/deepseek-v4.1-flash`). It pinned the
+    #    branded alias `adorsys-frontend` until 2026-12-20, when every `adorsys-*`
+    #    id was removed from the catalog (ai-helm-values models.yaml). The id must
+    #    stay multimodal and must exist in that catalog, or these subagents 404.
     #  • EVERY OTHER agent — ALL primaries AND all non-visual role subagents —
     #    carries NO `model` and INHERITS the user's session model. (Simpler +
     #    risk-free; a role no longer forces a cheap model — it runs on whatever
@@ -2077,7 +2079,7 @@ wellKnown:
       #    session model. ─────────────────────────────────────────────────────
       browser:
         mode: subagent
-        model: {providerID: camer-digital, model: adorsys-frontend} # Adorsys Frontend (→Nemotron Omni) — MULTIMODAL; reads screenshots
+        model: {providerID: camer-digital, model: deepseek-v4.1-flash} # DeepSeek V4.1 Flash — MULTIMODAL; reads screenshots
         description: >-
           Drives a REAL browser through the @vymalo/opencode-browser bridge —
           opens tabs (named groups), navigates, clicks, types, fills, scrolls,
@@ -2118,7 +2120,7 @@ wellKnown:
           - {action: edit, resource: "*", effect: deny}
       design:
         mode: subagent
-        model: {providerID: camer-digital, model: adorsys-frontend} # Adorsys Frontend (→Nemotron Omni) — MULTIMODAL; reads refero screen images
+        model: {providerID: camer-digital, model: deepseek-v4.1-flash} # DeepSeek V4.1 Flash — MULTIMODAL; reads refero screen images
         description: >-
           Fetches design references and visual targets from the Refero MCP and
           returns them (screens, flows, styles) for the primary to build
@@ -2144,7 +2146,7 @@ wellKnown:
           - {action: "refero_*", resource: "*", effect: allow}
       mobile:
         mode: subagent
-        model: {providerID: camer-digital, model: adorsys-frontend} # Adorsys Frontend (→Nemotron Omni) — MULTIMODAL; reads device screenshots
+        model: {providerID: camer-digital, model: deepseek-v4.1-flash} # DeepSeek V4.1 Flash — MULTIMODAL; reads device screenshots
         description: >-
           Drives a mobile device through the local Mobile-Next MCP — lists and
           launches apps, taps/swipes/types by accessibility element or
