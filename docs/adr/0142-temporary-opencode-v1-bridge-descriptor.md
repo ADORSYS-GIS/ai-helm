@@ -1,8 +1,16 @@
 # ADR-0142: A temporary OpenCode v1 bridge descriptor beside the v2 one
 
-**Status:** Proposed
+**Status:** Retired (2026-12-21) — the bridge has been removed
 **Date:** 2026-11-09
 **Deciders:** @stephane-segning
+
+> **Retired 2026-12-21.** The bridge was removed as this ADR's own sunset clause prescribes,
+> twelve days after the 2026-12-09 date, in one PR: the frozen file, the `opencode-v1`
+> ConfigMap key, the nginx `location` and the Ingress path. Owner ruling: OpenCode v1 is no
+> longer supported. The trigger was the removal of every `adorsys-*` model from the catalog
+> (ai-helm-values#513), which left the frozen descriptor's `@browser`/`@design`/`@mobile`
+> pinned to a deleted id. `/opencode-v1/.well-known/opencode` now returns 404, and the
+> only descriptor is the v2 one (ADR-0141). The body below is kept as written.
 
 ## Context
 

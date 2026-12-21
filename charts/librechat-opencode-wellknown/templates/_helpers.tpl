@@ -8,10 +8,9 @@ reasoning effort (the host sends it as `reasoning_effort` untouched).
 
 {{- /*
 wellknown.reasoning — the ONE place the catalog's reasoning keys are validated
-and normalised (ADR-0143). Both well-known documents (v2 `opencode`, and the
-temporary v1 bridge `opencode-v1`) consume its output; the validation is shared,
-the two rendering loops in configmap.yaml are separate code kept in step by
-tests/opencode-wellknown-reasoning/run.sh.
+and normalised (ADR-0143). The well-known document (`opencode`, OpenCode v2)
+consumes its output in configmap.yaml; tests/opencode-wellknown-reasoning/run.sh
+guards both. (A second consumer, the ADR-0142 v1 bridge, was removed 2026-12-21.)
 
 Input : .Values.models  (modelName -> cfg, injected by the ai-models orchestrator)
 Output: JSON object  { "<model>": { "effort": "<default>", "levels": ["<level>", ...] } }
