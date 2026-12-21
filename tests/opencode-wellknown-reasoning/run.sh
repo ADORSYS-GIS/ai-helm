@@ -2,8 +2,8 @@
 # Behaviour tests for the catalog-derived reasoning levels in
 # charts/librechat-opencode-wellknown (ADR-0143).
 #
-# Renders the chart and asserts on the PARSED JSON of both ConfigMap documents
-# (`opencode` = OpenCode v2, `opencode-v1` = temporary v1 bridge), then proves every
+# Renders the chart and asserts on the PARSED JSON of the ConfigMap's `opencode`
+# document (OpenCode v2), proves the removed ADR-0142 v1 bridge stays gone, then proves every
 # render-time guard by feeding it a bad catalog and requiring `helm template` to fail
 # loudly, naming the model and the offending key.
 #
@@ -28,16 +28,18 @@ if [[ ! -d "$CHART/charts" ]]; then
   helm dependency update "$CHART" >/dev/null || { echo "helm dependency update failed"; exit 1 }
 fi
 
-# render <values-file> <out-prefix>: writes <out-prefix>.v2.json and <out-prefix>.v1.json
+# render <values-file> <out-prefix>: writes <out-prefix>.v2.json, and <out-prefix>.keys
+# (the content ConfigMap's data keys) so the v1 bridge's absence can be asserted.
 render() {
   local values="$1" prefix="$2" rendered
   rendered="$(helm template wk "$CHART" -f "$values" -s templates/configmap.yaml 2>"$prefix.err")" || return 1
   print -r -- "$rendered" | yq 'select(.metadata.name == "wk-content") | .data.opencode' >"$prefix.v2.json" || return 1
-  print -r -- "$rendered" | yq 'select(.metadata.name == "wk-content") | .data."opencode-v1"' >"$prefix.v1.json" || return 1
+  print -r -- "$rendered" | yq 'select(.metadata.name == "wk-content") | .data | keys | .[]' >"$prefix.keys" || return 1
+  print -r -- "$rendered" | yq 'select(.metadata.name == "wk-nginx-config") | .data."default.conf"' >"$prefix.nginx" || return 1
 }
 
 # ── positive: fixture render ────────────────────────────────────────────────
-echo "── positive: parsed JSON of both documents ───────────────────────────────────"
+echo "── positive: parsed JSON of the v2 document ──────────────────────────────────"
 print -r -- 'models: {}' >"$TMP/empty.yaml"
 render "$TMP/empty.yaml" "$TMP/base" || { echo "baseline render failed"; cat "$TMP/base.err"; exit 1 }
 render "$FIXTURE" "$TMP/fx" || { echo "fixture render failed"; cat "$TMP/fx.err"; exit 1 }
@@ -60,17 +62,18 @@ def load(prefix, which):
     with open(f"{prefix}.{which}.json") as f:
         return json.load(f)
 
-v2, v1 = load(fx, "v2"), load(fx, "v1")
-v2b, v1b = load(base, "v2"), load(base, "v1")
+v2, v2b = load(fx, "v2"), load(base, "v2")
 m2 = v2["config"]["providers"]["camer-digital"]["models"]
-m1 = v1["config"]["provider"]["camer-digital"]["models"]
+
+# The ADR-0142 v1 bridge was removed 2026-12-21: the ConfigMap carries ONE document and
+# nginx no longer routes the bridge path.
+keys = open(f"{fx}.keys").read().split()
+check("only the v2 `opencode` key is rendered (v1 bridge removed)", keys == ["opencode"], keys)
+check("nginx has no /opencode-v1 location", "location = /opencode-v1" not in open(f"{fx}.nginx").read())
 
 check("v2: models are exactly the two capped fixture models",
       sorted(m2) == ["ci-default-only", "ci-levels"], sorted(m2))
-check("v1: models are exactly the two capped fixture models",
-      sorted(m1) == ["ci-default-only", "ci-levels"], sorted(m1))
 check("v2: uncapped model absent", "ci-uncapped" not in m2)
-check("v1: uncapped model absent", "ci-uncapped" not in m1)
 
 levels = ["none", "low", "high", "max"]
 check("v2: variants is a LIST, one entry per level, catalog order preserved",
@@ -78,13 +81,6 @@ check("v2: variants is a LIST, one entry per level, catalog order preserved",
       m2["ci-levels"].get("variants"))
 check("v2: default effort stays in settings",
       m2["ci-levels"].get("settings") == {"reasoningEffort": "low"}, m2["ci-levels"].get("settings"))
-check("v1: variants is a MAP, one entry per level",
-      m1["ci-levels"].get("variants") == {l: {"reasoningEffort": l} for l in levels},
-      m1["ci-levels"].get("variants"))
-check("v1: default effort stays in options",
-      m1["ci-levels"].get("options") == {"reasoningEffort": "low"}, m1["ci-levels"].get("options"))
-check("v1 and v2 offer the same level set",
-      {v["id"] for v in m2["ci-levels"]["variants"]} == set(m1["ci-levels"]["variants"]))
 check("v2: default level 'low' is not de-duplicated away (listed levels are exactly the menu)",
       "low" in [v["id"] for v in m2["ci-levels"]["variants"]])
 check("v2: no 'thinking' variant id any more",
@@ -92,20 +88,13 @@ check("v2: no 'thinking' variant id any more",
 
 check("v2: default-only model has settings and NO variants key",
       m2["ci-default-only"] == {"settings": {"reasoningEffort": "medium"}}, m2["ci-default-only"])
-check("v1: default-only model has options and NO variants key",
-      m1["ci-default-only"] == {"options": {"reasoningEffort": "medium"}}, m1["ci-default-only"])
 
 # Nothing outside providers.camer-digital.models may change vs. a render with `models: {}`.
 check("baseline (models: {}) has no models key in v2",
       "models" not in v2b["config"]["providers"]["camer-digital"])
-check("baseline (models: {}) has no models key in v1",
-      "models" not in v1b["config"]["provider"]["camer-digital"])
 del v2["config"]["providers"]["camer-digital"]["models"]
-del v1["config"]["provider"]["camer-digital"]["models"]
 check("v2: everything outside providers.camer-digital.models is identical to the baseline",
       v2 == v2b)
-check("v1: everything outside provider.camer-digital.models is identical to the baseline",
-      v1 == v1b)
 
 sys.exit(1 if failures else 0)
 PY
@@ -131,11 +120,11 @@ if render "$TMP/null.yaml" "$TMP/null"; then
   if python3 - "$TMP/null" "$TMP/base" <<'PY'
 import json, sys
 a, b = sys.argv[1], sys.argv[2]
-for w in ("v2", "v1"):
+for w in ("v2",):
     if json.load(open(f"{a}.{w}.json")) != json.load(open(f"{b}.{w}.json")):
         sys.exit(1)
 PY
-  then ok "null/string/list/number model entries are skipped; no capped model => provider gets no models key (both documents identical to baseline)"
+  then ok "null/string/list/number model entries are skipped; no capped model => provider gets no models key (document identical to baseline)"
   else bad "non-map model entries / all-uncapped catalog changed the rendered documents"; fi
 else
   bad "non-map model entries crashed the render: $(<"$TMP/null.err")"
@@ -153,15 +142,12 @@ if render "$TMP/case.yaml" "$TMP/case" && python3 - "$TMP/case" <<'PY'
 import json, sys
 p = sys.argv[1]
 v2 = json.load(open(p + ".v2.json"))["config"]["providers"]["camer-digital"]["models"]["case-model"]
-v1 = json.load(open(p + ".v1.json"))["config"]["provider"]["camer-digital"]["models"]["case-model"]
 want = ["None", "High", "Max"]
 assert v2["settings"] == {"reasoningEffort": "Medium"}, v2
 assert [v["id"] for v in v2["variants"]] == want, v2
 assert [v["settings"]["reasoningEffort"] for v in v2["variants"]] == want, v2
-assert sorted(v1["variants"]) == sorted(want), v1
-assert v1["options"] == {"reasoningEffort": "Medium"}, v1
 PY
-then ok "mixed-case default and levels are emitted verbatim in both documents"
+then ok "mixed-case default and levels are emitted verbatim"
 else bad "mixed-case levels were altered or the render failed"; fi
 
 # ── negative: every guard fails loudly, naming the model and the key ────────
